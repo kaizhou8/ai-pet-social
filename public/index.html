@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>AI 宠物社交 Demo</title>
+<style>
+  :root { --bg:#f6f7fb; --card:#fff; --line:#e7e9ef; --pri:#6c8cff; --sub:#8a90a2; --me:#e7efff; --pet:#fff6e0; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; background: var(--bg); color:#222; }
+  header { padding: 16px 24px; background: #fff; border-bottom: 1px solid var(--line); display:flex; align-items:center; gap:12px; }
+  header h1 { font-size: 18px; margin: 0; }
+  header .meta { color: var(--sub); font-size: 12px; }
+  .wrap { display: grid; grid-template-columns: 1fr 1fr 1.1fr; gap: 16px; padding: 16px; height: calc(100vh - 58px); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; display:flex; flex-direction:column; min-height: 0; }
+  .card h2 { margin: 0; padding: 12px 16px; border-bottom: 1px solid var(--line); font-size: 15px; display:flex; align-items:center; justify-content:space-between; }
+  .card h2 .tag { font-size: 12px; color: var(--sub); font-weight: normal; }
+  .chat { flex:1; overflow:auto; padding: 12px 14px; display:flex; flex-direction:column; gap:8px; }
+  .msg { padding: 8px 12px; border-radius: 10px; max-width: 85%; white-space: pre-wrap; line-height: 1.5; font-size: 14px; }
+  .msg.me { background: var(--me); align-self: flex-end; }
+  .msg.pet { background: var(--pet); align-self: flex-start; }
+  .msg .who { font-size: 11px; color: var(--sub); margin-bottom: 2px; }
+  .input { padding: 10px; border-top: 1px solid var(--line); display:flex; gap:8px; }
+  .input input { flex:1; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; font-size: 14px; outline:none; }
+  .input input:focus { border-color: var(--pri); }
+  button { background: var(--pri); color:#fff; border:none; padding: 8px 14px; border-radius: 8px; cursor:pointer; font-size: 14px; }
+  button:disabled { opacity: .5; cursor:not-allowed; }
+  button.ghost { background: transparent; color: var(--sub); border: 1px solid var(--line); }
+  .facts { padding: 10px 14px; background: #fafbff; border-top: 1px solid var(--line); font-size: 12px; color: var(--sub); max-height: 120px; overflow:auto; }
+  .facts b { color: #444; }
+  .facts ul { margin: 4px 0 0 16px; padding: 0; }
+  .inter-ctrl { padding: 12px 16px; display:flex; gap:8px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .inter-ctrl input { flex:1; min-width: 120px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; font-size: 13px; }
+  .inter-ctrl select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; font-size: 13px; }
+  .bubble { padding: 10px 12px; border-radius: 10px; font-size: 14px; line-height: 1.5; white-space: pre-wrap; }
+  .bubble.a { background: #fff0e8; align-self: flex-start; }
+  .bubble.b { background: #e7f3ff; align-self: flex-end; }
+  .empty { color: var(--sub); text-align:center; padding: 30px 10px; font-size: 13px; }
+  @media (max-width: 980px) { .wrap { grid-template-columns: 1fr; height: auto; } .card { min-height: 60vh; } }
+</style>
+</head>
+<body>
+<header>
+  <div style="font-size: 22px;">🐾</div>
+  <div>
+    <h1>AI 宠物社交 Demo</h1>
+    <div class="meta" id="meta">加载中…</div>
+  </div>
+</header>
+
+<div class="wrap">
+  <!-- 宠物 A -->
+  <section class="card" data-pet="wangcai">
+    <h2>
+      <span><span id="emoji-wangcai">🐕</span> 旺财（柴犬 · 外向热情）</span>
+      <span class="tag"><button class="ghost" onclick="resetPet('wangcai')">🧹 清记忆</button></span>
+    </h2>
+    <div class="chat" id="chat-wangcai"></div>
+    <div class="facts" id="facts-wangcai"><b>我记得：</b><ul></ul></div>
+    <form class="input" onsubmit="return sendMsg(event, 'wangcai')">
+      <input autocomplete="off" placeholder="跟旺财说点什么…" />
+      <button>发送</button>
+    </form>
+  </section>
+
+  <!-- 宠物 B -->
+  <section class="card" data-pet="miaomiao">
+    <h2>
+      <span><span id="emoji-miaomiao">🐈</span> 喵喵（英短 · 傲娇毒舌）</span>
+      <span class="tag"><button class="ghost" onclick="resetPet('miaomiao')">🧹 清记忆</button></span>
+    </h2>
+    <div class="chat" id="chat-miaomiao"></div>
+    <div class="facts" id="facts-miaomiao"><b>我记得：</b><ul></ul></div>
+    <form class="input" onsubmit="return sendMsg(event, 'miaomiao')">
+      <input autocomplete="off" placeholder="跟喵喵说点什么…" />
+      <button>发送</button>
+    </form>
+  </section>
+
+  <!-- 宠物互动 -->
+  <section class="card">
+    <h2>
+      <span>💬 宠物互动（自动对话）</span>
+    </h2>
+    <div class="inter-ctrl">
+      <input id="topic" placeholder="话题（可留空，如：主人今天加班）" />
+      <select id="turns">
+        <option value="4">4 轮</option>
+        <option value="6" selected>6 轮</option>
+        <option value="8">8 轮</option>
+        <option value="10">10 轮</option>
+      </select>
+      <button id="btn-interact" onclick="startInteraction()">▶ 开始聊</button>
+    </div>
+    <div class="chat" id="interact">
+      <div class="empty">点击「开始聊」让旺财和喵喵自己聊起来 👀</div>
+    </div>
+  </section>
+</div>
+
+<script>
+const PETS = ['wangcai', 'miaomiao'];
+
+async function api(path, opts={}) {
+  const res = await fetch(path, { headers: {'Content-Type':'application/json'}, ...opts });
+  if (!res.ok) throw new Error((await res.json()).error || res.statusText);
+  return res.json();
+}
+
+function addMsg(petId, who, text, cls) {
+  const box = document.getElementById('chat-' + petId);
+  const div = document.createElement('div');
+  div.className = 'msg ' + cls;
+  div.innerHTML = `<div class="who">${who}</div>` + escapeHtml(text);
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+}
+
+function escapeHtml(s) { return s.replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+
+async function sendMsg(e, petId) {
+  e.preventDefault();
+  const form = e.target;
+  const input = form.querySelector('input');
+  const text = input.value.trim();
+  if (!text) return false;
+  input.value = '';
+  addMsg(petId, '我', text, 'me');
+  const tmp = document.createElement('div');
+  tmp.className = 'msg pet'; tmp.innerHTML = `<div class="who">…</div>思考中`;
+  document.getElementById('chat-' + petId).appendChild(tmp);
+
+  try {
+    const { reply, petName } = await api('/api/chat', {
+      method: 'POST',
+      body: JSON.stringify({ petId, message: text }),
+    });
+    tmp.remove();
+    addMsg(petId, petName, reply, 'pet');
+    refreshFacts(petId);
+  } catch (err) {
+    tmp.remove();
+    addMsg(petId, '系统', '出错了：' + err.message, 'pet');
+  }
+  return false;
+}
+
+async function refreshFacts(petId) {
+  try {
+    const m = await api('/api/memory/' + petId);
+    const ul = document.querySelector('#facts-' + petId + ' ul');
+    ul.innerHTML = '';
+    (m.userFacts || []).forEach(f => {
+      const li = document.createElement('li');
+      li.textContent = f;
+      ul.appendChild(li);
+    });
+    if (!m.userFacts || !m.userFacts.length) {
+      ul.innerHTML = '<li style="list-style:none;color:#aaa">（尚未学到任何事实）</li>';
+    }
+  } catch {}
+}
+
+async function resetPet(petId) {
+  if (!confirm('清空该宠物的记忆和历史？')) return;
+  await api('/api/memory/' + petId + '/reset', { method: 'POST' });
+  document.getElementById('chat-' + petId).innerHTML = '';
+  refreshFacts(petId);
+}
+
+async function startInteraction() {
+  const btn = document.getElementById('btn-interact');
+  const topic = document.getElementById('topic').value.trim();
+  const turns = parseInt(document.getElementById('turns').value, 10);
+  const box = document.getElementById('interact');
+  btn.disabled = true; btn.textContent = '聊天中…';
+  box.innerHTML = '<div class="empty">两只宠物正在聊天，请稍候…</div>';
+  try {
+    const { transcript } = await api('/api/pet-interact', {
+      method: 'POST',
+      body: JSON.stringify({ petA: 'wangcai', petB: 'miaomiao', topic, turns }),
+    });
+    box.innerHTML = '';
+    for (const turn of transcript) {
+      const div = document.createElement('div');
+      div.className = 'bubble ' + (turn.petId === 'wangcai' ? 'a' : 'b');
+      div.innerHTML = `<div class="who" style="font-size:11px;color:#888;margin-bottom:2px;">${turn.speaker}</div>` + escapeHtml(turn.text);
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+    }
+  } catch (err) {
+    box.innerHTML = '<div class="empty">出错：' + escapeHtml(err.message) + '</div>';
+  } finally {
+    btn.disabled = false; btn.textContent = '▶ 开始聊';
+  }
+}
+
+(async function init() {
+  try {
+    const info = await api('/api/pets');
+    document.getElementById('meta').textContent = `模型：${info.model}  ·  API：${info.baseUrl}`;
+  } catch (e) {
+    document.getElementById('meta').textContent = '⚠️ 后端不可用：' + e.message;
+  }
+  PETS.forEach(refreshFacts);
+})();
+</script>
+</body>
+</html>
